@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 )
 
 // ListWorkflows retrieves all GitHub Actions workflows for a repository.
@@ -103,6 +105,33 @@ func (c *Client) CreateWorkflowDispatch(ctx context.Context, repo, owner string,
 		RunURL: resp.RunURL,
 		URL:    resp.HTMLURL,
 	}, nil
+}
+
+// StartWorkflow dispatches a workflow file and returns the newest workflow_dispatch run.
+// owner is the repository owner and repo is the repository name.
+func (c *Client) StartWorkflow(ctx context.Context, owner, repo, workflow, ref string) (WorkflowRun, error) {
+	owner = strings.TrimSpace(owner)
+	repo = strings.TrimSpace(repo)
+	workflow = strings.TrimSpace(workflow)
+	ref = strings.TrimSpace(ref)
+	if owner == "" || repo == "" || workflow == "" || ref == "" {
+		return WorkflowRun{}, fmt.Errorf("workflow dispatch requires owner, repo, workflow, and ref")
+	}
+	path := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/dispatches", owner, repo, url.PathEscape(workflow))
+	if err := c.do(ctx, http.MethodPost, path, WorkflowDispatchBody{Ref: ref}, nil); err != nil {
+		return WorkflowRun{}, fmt.Errorf("failed to dispatch workflow: %w", err)
+	}
+	var listed struct {
+		WorkflowRuns []WorkflowRun `json:"workflow_runs"`
+	}
+	listPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=workflow_dispatch&per_page=1", owner, repo, url.PathEscape(workflow))
+	if err := c.do(ctx, http.MethodGet, listPath, nil, &listed); err != nil {
+		return WorkflowRun{}, fmt.Errorf("failed to read the workflow run: %w", err)
+	}
+	if len(listed.WorkflowRuns) == 0 || listed.WorkflowRuns[0].ID == 0 {
+		return WorkflowRun{}, fmt.Errorf("workflow dispatched without a run id")
+	}
+	return listed.WorkflowRuns[0], nil
 }
 
 // EnableWorkflow enables a previously disabled GitHub Actions workflow.

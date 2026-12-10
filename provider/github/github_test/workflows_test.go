@@ -60,3 +60,45 @@ func TestGetWorkflow(t *testing.T) {
 	assertEqual(t, int64(42), workflow.ID)
 	assertEqual(t, "CI", workflow.Name)
 }
+
+func TestStartWorkflowReadsTheRunAfterDispatch(t *testing.T) {
+	t.Parallel()
+	var dispatched bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assertAuth(t, r)
+		switch r.URL.Path {
+		case "/repos/acme/web/actions/workflows/preview.yml/dispatches":
+			assertMethod(t, r, http.MethodPost)
+			dispatched = true
+			w.WriteHeader(http.StatusNoContent)
+		case "/repos/acme/web/actions/workflows/preview.yml/runs":
+			assertMethod(t, r, http.MethodGet)
+			if !dispatched {
+				t.Fatal("listed runs before dispatch")
+			}
+			json.NewEncoder(w).Encode(map[string]any{
+				"workflow_runs": []map[string]any{{"id": 100, "html_url": "https://github.com/acme/web/actions/runs/100"}},
+			})
+		default:
+			t.Fatalf("path = %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	client := github.New("test-token", github.WithBaseURL(srv.URL), github.WithHTTPClient(srv.Client()))
+	run, err := client.StartWorkflow(context.Background(), "acme", "web", "preview.yml", "main")
+	assertNoError(t, err)
+	assertEqual(t, int64(100), run.ID)
+
+	empty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"workflow_runs": []any{}})
+	}))
+	defer empty.Close()
+	client = github.New("test-token", github.WithBaseURL(empty.URL), github.WithHTTPClient(empty.Client()))
+	_, err = client.StartWorkflow(context.Background(), "acme", "web", "preview.yml", "main")
+	assertError(t, err)
+}
