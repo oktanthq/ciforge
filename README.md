@@ -23,7 +23,7 @@ There is no unified SDK interface yet. You import a provider and call its method
 | CircleCI | [`provider/circleci`](provider/circleci) | Supported | — |
 | Jenkins | [`provider/jenkins`](provider/jenkins) | Planned | — |
 
-Worked examples live under [`examples/`](examples/) (`examples/github` and `examples/gitlab`). CircleCI does not have an example or provider README yet ([#8](https://github.com/oktanthq/ciforge/issues/8)).
+Worked examples live under [`examples/`](examples/): [GitHub](examples/github), [GitLab](examples/gitlab) and [CircleCI](examples/circleci). See the [CircleCI provider guide](provider/circleci/README.md) for the project slug and pipeline number.
 
 The shared HTTP layer lives in [`provider/internal/httpclient`](provider/internal/httpclient). Provider clients embed it, then set their own auth headers (`Authorization: Bearer` for GitHub, `PRIVATE-TOKEN` for GitLab, `Circle-Token` for CircleCI). Common failures map to `ErrUnauthorized`, `ErrNotFound`, and `ErrRateLimited`.
 
@@ -218,7 +218,7 @@ Please keep changes scoped. Provider APIs should stay on the shared `provider/in
 ### Provider completion
 
 - [#7](https://github.com/oktanthq/ciforge/issues/7) — Implement the Jenkins provider
-- [#8](https://github.com/oktanthq/ciforge/issues/8) — Add a CircleCI example and README
+- [#8](https://github.com/oktanthq/ciforge/issues/8) — [CircleCI example](examples/circleci) and [provider guide](provider/circleci/README.md)
 - [#9](https://github.com/oktanthq/ciforge/issues/9) — Rename `provider/circleci/tigger.go` to `trigger.go`
 
 ### Unified SDK interface
